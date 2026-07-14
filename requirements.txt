@@ -1,0 +1,9 @@
+pydantic>=2.6
+pdfplumber>=0.11
+requests>=2.31
+pytest>=8.0
+
+# One of these, depending on --provider:
+anthropic>=0.40        # --provider anthropic  (ANTHROPIC_API_KEY)
+openai>=1.50           # --provider openai     (OPENAI_API_KEY)
+google-genai>=0.3      # --provider gemini     (GEMINI_API_KEY)

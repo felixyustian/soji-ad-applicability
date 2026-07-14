@@ -1,0 +1,27 @@
+name: ci
+
+on: [push, pull_request]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: pip install pydantic pdfplumber requests pytest
+
+      # No API key, no network: the committed text layer + reference rules make the
+      # whole evaluation path reproducible. The LLM structuring step is exercised
+      # locally (see PRE_SUBMIT.md) and diffed against these reference rules.
+      - name: Rebuild reference rules (re-runs the grounding check against source text)
+        run: python -m scripts.build_reference_rules
+
+      - name: Evaluate test matrix
+        run: python -m adx.cli evaluate
+
+      - name: Tests
+        run: python -m pytest tests/ -q

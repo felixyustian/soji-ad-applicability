@@ -1,0 +1,92 @@
+{
+  "ad_id": "EASA-2025-0254",
+  "authority": "EASA",
+  "document_number": "2025-0254R1",
+  "revision": "R1",
+  "supersedes": [
+    "EASA-2007-0162",
+    "EASA-2014-0169"
+  ],
+  "manufacturer": "Airbus S.A.S.",
+  "ata_chapter": "57",
+  "groups": [
+    {
+      "label": "A320 clause",
+      "aircraft_models": [
+        "A320-211",
+        "A320-212",
+        "A320-214",
+        "A320-215",
+        "A320-216",
+        "A320-231",
+        "A320-232",
+        "A320-233"
+      ],
+      "msn_constraint": {
+        "mode": "all",
+        "values": [],
+        "min": null,
+        "max": null,
+        "source_span": "all manufacturer serial numbers (MSN)"
+      },
+      "excluded_if": [
+        {
+          "kind": "mod",
+          "identifier": "24591",
+          "revision": null,
+          "revision_operator": "at_or_later",
+          "embodiment": "production",
+          "source_span": "except those on which Airbus modification (mod) 24591 has been embodied in production"
+        },
+        {
+          "kind": "service_bulletin",
+          "identifier": "A320-57-1089",
+          "revision": "04",
+          "revision_operator": "at_or_later",
+          "embodiment": "in_service",
+          "source_span": "except those on which have Airbus Service Bulletin (SB) A320-57-1089 at Revision 04 has been embodied in service"
+        }
+      ],
+      "required_modifications": [],
+      "source_span": "Airbus A320-211, A320-212, A320-214, A320-215, A320-216, A320-231, A320-232 and A320-233 aeroplanes, all manufacturer serial numbers (MSN), except those on which Airbus modification (mod) 24591 has been embodied in production and except those on which have Airbus Service Bulletin (SB) A320-57-1089 at Revision 04 has been embodied in service;"
+    },
+    {
+      "label": "A321 clause",
+      "aircraft_models": [
+        "A321-111",
+        "A321-112",
+        "A321-131"
+      ],
+      "msn_constraint": {
+        "mode": "all",
+        "values": [],
+        "min": null,
+        "max": null,
+        "source_span": "all MSN"
+      },
+      "excluded_if": [
+        {
+          "kind": "mod",
+          "identifier": "24977",
+          "revision": null,
+          "revision_operator": "at_or_later",
+          "embodiment": "production",
+          "source_span": "except those on which Airbus mod 24977 has been embodied in production"
+        }
+      ],
+      "required_modifications": [],
+      "source_span": "Airbus A321-111, A321-112 and A321-131, all MSN, except those on which Airbus mod 24977 has been embodied in production."
+    }
+  ],
+  "source_url": "https://ad.easa.europa.eu/ad/2025-0254",
+  "source_sha256": null,
+  "applicability_section_text": "Airbus A320-211, A320-212, A320-214, A320-215, A320-216, A320-231, A320-232 and A320-233\naeroplanes, all manufacturer serial numbers (MSN), except those on which Airbus modification\n(mod) 24591 has been embodied in production and except those on which have Airbus Service\nBulletin (SB) A320-57-1089 at Revision 04 has been embodied in service;\nand\nAirbus A321-111, A321-112 and A321-131, all MSN, except those on which Airbus mod 24977 has\nbeen embodied in production.",
+  "extractor": "reference (hand-verified against the operative clause)",
+  "unresolved_notes": [
+    "Requested AD 2025-0254; the AD library serves 2025-0254R1 (issued 05 Dec 2025, revising the 17 Nov original and its 28 Nov correction). R1 amends paragraphs (1), (7) and (8) -- compliance actions, not applicability -- so the applicability extracted here is the same in both. Recorded as R1 regardless: a rules row that cannot name the exact document revision it came from is not auditable.",
+    "The two clauses carry DIFFERENT exclusions (mod 24591 / SB A320-57-1089 R04 for A320; mod 24977 for A321). They are modelled as separate groups. A flat models+exclusions schema would let mod 24977 clear an A320 and SB A320-57-1089 R04 clear an A321. Both are wrong and neither is caught by the supplied test matrix.",
+    "'Groups 1-4' defined later in the AD are COMPLIANCE groups (which inspection, at what threshold), not applicability. In particular Group 2 = A321 MSN 364/385, which looks like an MSN applicability constraint and is not one. A321 MSN 364 with mod 24977 is out of the AD's applicability entirely, so its Group 2 membership is moot.",
+    "No A319 variant appears in the applicability, despite A319 sharing TCDS EASA.A.064. A319s are NOT_APPLICABLE, not merely not-affected.",
+    "SB exclusion is treated as 'Revision 04 or later' because the AD's Ref. Publications state that later approved revisions are acceptable for compliance. An aircraft with SB A320-57-1089 at Rev 03 is therefore still AFFECTED."
+  ]
+}

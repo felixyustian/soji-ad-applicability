@@ -1,0 +1,149 @@
+[Federal Register, Volume 90 Number 224 (Monday, November 24, 2025)]
+[Rules and Regulations]
+[Pages 52851-52853]
+From the Federal Register Online via the Government Publishing Office [www.gpo.gov]
+[FR Doc No: 2025-20804]
+DEPARTMENT OF TRANSPORTATION
+Federal Aviation Administration
+14 CFR Part 39
+[Docket No. FAA-2025-5031; Project Identifier AD-2025-01681-T; Amendment 39-23203; AD 2025-23-53]
+RIN 2120-AA64
+Airworthiness Directives; The Boeing Company Airplanes
+AGENCY:
+Federal Aviation Administration (FAA), DOT.
+ACTION:
+Final rule; request for comments.
+SUMMARY:
+The FAA is superseding Emergency Airworthiness Directive (AD) 2025-23-51, which applied to all The
+Boeing Company Model MD-11 and MD-11F airplanes. Emergency AD 2025-23-51 was prompted by an
+accident where the left-hand engine and pylon detached from the airplane during takeoff. Emergency
+AD 2025-23-51 prohibited further flight until the airplane is inspected and all applicable corrective
+actions are performed using a method approved by the FAA. Since the FAA issued Emergency AD
+2025-23-51, the FAA has determined additional airplane models are subject to the same unsafe
+condition. This emergency AD continues to require the actions in AD 2025-23-51 and adds the Model
+MD-10-10F, MD-10-30F, DC-10-10, DC-10-10F, DC-10-15, DC-10-30, DC-10-30F (KC-10A and KDC-10),
+DC-10-40, and DC-10-40F airplanes to the applicability. The FAA previously sent an emergency
+AD to all known U.S. owners and operators of these airplanes. The FAA is issuing this emergency AD
+to address the unsafe condition on these products.
+DATES:
+This AD is effective on December 1, 2025. Emergency AD 2025-23-53, issued on November 14, 2025,
+which contains the requirements of this amendment, was effective with actual notice.
+The FAA must receive comments on this AD by January 8, 2026.
+ADDRESSES:
+You may send comments, using the procedures found in 14 CFR 11.43 and 11.45, by any of the
+following methods:
+Federal eRulemaking Portal: Go to regulations.gov. Follow the instructions for submitting comments.
+Fax: 202-493-2251.
+Mail: U.S. Department of Transportation, Docket Operations, M-30, West Building Ground Floor,
+Room W12-140, 1200 New Jersey Avenue SE, Washington, DC 20590.
+FOR FURTHER INFORMATION CONTACT:
+Brian Knaup, Manager, AIR-520, Continued Operational Safety Branch, FAA, 2200 South 216th St.,
+Des Moines, WA 98198; phone: 817-222-5390; email: OperationalSafety@faa.gov.
+SUPPLEMENTARY INFORMATION:
+Comments Invited
+The FAA invites you to send any written relevant data, views, or arguments about this AD. Send your
+comments using a method listed under the ADDRESSES section.
+Background
+The FAA issued Emergency AD 2025-23-51, on November 8, 2025 (Emergency AD 2025-23-51), to
+address an unsafe condition on all The Boeing Company Model MD-11 and MD-11F airplanes. The FAA
+sent the emergency AD to all known U.S. owners and operators of these airplanes. Emergency AD
+2025-23-51 prohibited further flight until the airplane was inspected and all applicable corrective
+actions were performed using a method approved by the Manager, AIR-520, Continued Operational
+Safety Branch, FAA. Emergency AD 2025-23-51 was prompted by an accident where the left-hand
+engine and pylon detached from the airplane during takeoff. The cause of the detachment is currently
+under investigation. This condition could result in loss of continued safe flight and landing. The FAA
+published the Federal Register version of Emergency AD 2025-23-51, Amendment 39-23193, on
+November 14, 2025 (90 FR 51019).
+Actions Since Emergency AD 2025-23-51 Was Issued
+Since the FAA issued Emergency AD 2025-23-51, the FAA has determined additional airplane models
+are subject to the same unsafe condition. The engine-pylon structure of the Model MD-11 and MD-11F
+airplanes is similar in design to that of the Model MD-10-10F, MD-10-30F, DC-10-10, DC-10-10F,
+DC-10-15, DC-10-30, DC-10-30F (KC-10A and KDC-10), DC-10-40, and DC-10-40F airplanes. The FAA,
+therefore, is superseding Emergency AD 2025-23-51 to add these additional airplane models to the
+applicability of this emergency AD.
+FAA's Determination
+The FAA is issuing this emergency AD because the agency has determined the unsafe condition
+described previously is likely to exist or develop in other products of the same type design.
+AD Requirements
+This emergency AD prohibits further flight until the airplane is inspected and all applicable corrective
+actions are performed using a method approved by the Manager, AIR-520, Continued Operational
+Safety Branch, FAA.
+Interim Action
+The FAA considers this emergency AD to be an interim action. If final action is later identified, the
+FAA might consider further rulemaking then.
+Costs of Compliance
+The FAA estimates that this emergency AD affects 167 airplanes of U.S. registry. The FAA has no
+definitive data on which to base the cost estimates for the inspection and corrective actions specified in
+this emergency AD.
+List of Subjects in 14 CFR Part 39
+Air transportation
+Aircraft
+Aviation safety
+Incorporation by reference
+Safety
+Adoption of the Amendment
+Accordingly, under the authority delegated to me by the Administrator, the FAA amends 14 CFR part
+39 as follows:
+PART 39-AIRWORTHINESS DIRECTIVES
+The authority citation for part 39 continues to read as follows:
+Authority: 49 U.S.C. 106(g), 40113, 44701.
+The FAA amends 39.13 by:
+Removing Emergency Airworthiness Directive (AD) 2025-23-51, Amendment 39-23193 ( 90 FR
+51019, November 14, 2025); and
+Adding the following new AD:
+2025-23-53 The Boeing Company: Amendment 39-23203; Docket No. FAA-2025-5031;
+Project Identifier AD-2025-01681-T.
+(a) Effective Date
+The FAA issued Emergency Airworthiness Directive (AD) 2025-23-53 on November 14, 2025, directly
+to affected owners and operators. As a result of such actual notice, that emergency AD was effective for
+those owners and operators on the date it was received. This emergency AD contains the same
+requirements as that emergency AD and, for those who did not receive actual notice, is effective on
+December 1, 2025.
+(b) Affected ADs
+This emergency AD replaces Emergency AD 2025-23-51, Amendment 39-23193 (90 FR 51019,
+November 14, 2025) (AD 2025-23-51).
+(c) Applicability
+This emergency AD applies to all The Boeing Company airplanes, certificated in any category, as
+identified in paragraphs (c)(1) through (3) of this emergency AD.
+(1) Model MD-11 and MD-11F airplanes.
+(2) Model MD-10-10F and MD-10-30F airplanes.
+(3) Model DC-10-10, DC-10-10F, DC-10-15, DC-10-30, DC-10-30F (KC-10A and KDC-10), DC-10-40,
+and DC-10-40F airplanes.
+(d) Subject
+Air Transport Association (ATA) of America Code 54, Nacelles/pylons.
+(e) Unsafe Condition
+This emergency AD was prompted by an accident where the left-hand engine and pylon detached from
+the airplane during takeoff and a determination that additional airplane models are subject to the
+same unsafe condition. The cause of the detachment is currently under investigation. The unsafe
+condition could result in loss of continued safe flight and landing.
+(f) Compliance
+Comply with this emergency AD within the compliance times specified, unless already done.
+(g) Inspection and Other Actions
+(1) For airplanes identified in paragraph (c)(1) of this emergency AD: As of December 1, 2025 (the
+effective date of Emergency AD 2025-23-51), further flight is prohibited until the airplane is inspected
+and all applicable corrective actions are performed using a method approved by the Manager, AIR-520,
+Continued Operational Safety Branch, FAA.
+(2) For airplanes identified in paragraphs (c)(2) and (3) of this emergency AD: As of the effective date
+of this emergency AD, further flight is prohibited until the airplane is inspected and all applicable
+corrective actions are performed using a method approved by the Manager, AIR-520, Continued
+Operational Safety Branch, FAA.
+(h) Special Flight Permit
+Special flight permits, as described in 14 CFR 21.197 and 21.199, are not allowed unless approved in
+accordance with the procedures specified in paragraph (i)(1) of this emergency AD.
+(i) Alternative Methods of Compliance (AMOCs)
+(1) The Manager, AIR-520, Continued Operational Safety Branch, FAA, has the authority to approve
+AMOCs for this emergency AD, if requested using the procedures found in 14 CFR 39.19.
+(2) An AMOC that provides an acceptable level of safety may be used for any repair, modification, or
+alteration required by this emergency AD if it is approved by The Boeing Company Organization
+Designation Authorization (ODA) that has been authorized by the Manager, AIR-520, Continued
+Operational Safety Branch, FAA, to make those findings.
+(j) Additional Information
+For more information about this emergency AD, contact Brian Knaup, Manager, AIR-520, Continued
+Operational Safety Branch, FAA, 2200 South 216th St., Des Moines, WA 98198.
+(k) Material Incorporated by Reference
+None.
+Issued on November 20, 2025.
+Lona C. Saccomando,
+Acting Deputy Director, Integrated Certificate Management Division, Aircraft Certification Service.
+[FR Doc. 2025-20804 Filed 11-21-25; 8:45 am]
+BILLING CODE 4910-13-P
