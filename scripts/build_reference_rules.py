@@ -196,7 +196,7 @@ def main() -> None:
 
     pairs = [
         (faa(), load_or_extract("US-2025-23-53", ROOT / "data" / "raw", TXT)),
-        (easa(), load_or_extract("EASA-2025-0254R1", ROOT / "data" / "raw", TXT)),
+        (easa(), load_or_extract("2025-0254R1", ROOT / "data" / "raw", TXT)),
     ]
 
     for rules, text in pairs:

@@ -27,9 +27,14 @@ OUT_DIR = ROOT / "out"
 
 # (requested reference, canonical id we file it under, text-cache stems in
 #  preference order -- the second entry is the revision the library actually serves)
+# (requested reference, canonical id we file rules under, text-cache stems in preference
+#  order). The stems are the names `fetch` writes -- i.e. the RESOLVED AD number, including
+#  the revision suffix. This matters: a stem that fetch never writes means the pipeline
+#  quietly keeps reading a stale cached fixture instead of the PDF you just downloaded.
+#  I shipped that bug once. The resolved name goes first, always.
 TARGETS = [
     ("US-2025-23-53", "FAA-2025-23-53", ["US-2025-23-53"]),
-    ("2025-0254", "EASA-2025-0254", ["EASA-2025-0254R1", "2025-0254R1", "2025-0254"]),
+    ("2025-0254", "EASA-2025-0254", ["2025-0254R1", "2025-0254"]),
 ]
 
 # The assignment's 10 test configurations.
