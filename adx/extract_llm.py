@@ -52,6 +52,7 @@ from __future__ import annotations
 
 import json
 import os
+import random
 import re
 import time
 
@@ -106,20 +107,38 @@ def _user_prompt(sec: Section, ad_hint: str) -> str:
 # tier in Apr 2026, and gemini-2.5-flash now 404s for new keys ("no longer available to
 # new users"). Hardcoding a model name means the pipeline breaks on someone else's release
 # schedule, which is a stupid way for a regulatory pipeline to fail. So: ask the API what
-# it actually serves, and pick the cheapest thing that can do the job.
+# it actually serves, rank the catalogue, and walk down it.
 #
-# Preference order is deliberate -- small models first. The model gets ~400 characters of
-# already-isolated clause against a rigid schema; the reasoning was done upstream by the
-# sectioniser. If this only works on a frontier model, the pipeline is badly designed.
-GEMINI_PREFERENCE = [
-    "flash-lite",   # cheapest tier that can do constrained extraction
-    "flash",        # then flash
-    "pro",          # only if nothing else is available
-]
+# Ranking is deliberate. Small models first: the model gets ~400 characters of
+# already-isolated clause against a rigid schema, and the reasoning was done upstream by
+# the sectioniser. If this only worked on a frontier model, the pipeline would be badly
+# designed. Stable before preview, because preview capacity is exactly what evaporates
+# under load (a 503 on a -preview model is not an anomaly, it's Tuesday).
+TIER_RANK = {"flash-lite": 0, "flash": 1, "pro": 2}
+_CATALOGUE: list[str] | None = None
 
 
-def _resolve_gemini_model(client) -> str:
-    """Pick a live model from the API's own catalogue rather than a hardcoded guess."""
+def _tier(name: str) -> int | None:
+    if "flash-lite" in name:
+        return TIER_RANK["flash-lite"]
+    if "flash" in name:
+        return TIER_RANK["flash"]
+    if "pro" in name:
+        return TIER_RANK["pro"]
+    return None
+
+
+def _version(name: str) -> float:
+    m = re.search(r"gemini-(\d+)(?:\.(\d+))?", name)
+    return float(f"{m.group(1)}.{m.group(2) or 0}") if m else 0.0
+
+
+def _gemini_candidates(client) -> list[str]:
+    """Rank the models this key can actually call. Cached: one list() per process."""
+    global _CATALOGUE
+    if _CATALOGUE is not None:
+        return _CATALOGUE
+
     try:
         names = [
             m.name.split("/")[-1]
@@ -129,28 +148,61 @@ def _resolve_gemini_model(client) -> str:
     except Exception as e:
         raise SystemExit(f"Could not list Gemini models: {e}") from e
 
-    # Drop non-text and preview-only noise we don't want silently selected.
     cand = [
         n
         for n in names
         if n.startswith("gemini-")
-        and not any(x in n for x in ("embedding", "image", "tts", "live", "vision", "robotics", "computer-use"))
+        and _tier(n) is not None
+        and not any(
+            x in n
+            for x in ("embedding", "image", "tts", "live", "vision", "robotics", "computer-use", "thinking")
+        )
     ]
     if not cand:
         raise SystemExit(f"No usable Gemini text models on this key. Saw: {sorted(names)[:20]}")
 
-    for tier in GEMINI_PREFERENCE:
-        hits = sorted(
-            (n for n in cand if tier in n),
-            key=lambda n: ("preview" in n, "-latest" in n, n),  # stable before preview
-            reverse=True,
-        )
-        if hits:
-            chosen = hits[0]
-            print(f"  [model] auto-selected {chosen} (override with --model)")
-            return chosen
+    # cheap tier -> stable before preview -> newest version -> deterministic tiebreak
+    cand.sort(key=lambda n: (_tier(n), "preview" in n, -_version(n), n))
+    _CATALOGUE = cand
+    return cand
 
-    return sorted(cand)[-1]
+
+_RETRYABLE = ("RESOURCE_EXHAUSTED", "429", "UNAVAILABLE", "503", "INTERNAL", "500")
+
+
+_RETRYABLE = ("RESOURCE_EXHAUSTED", "429", "UNAVAILABLE", "503", "INTERNAL", "500")
+_RETRY_RE = re.compile(r"""['"]retryDelay['"]:\s*['"](\d+(?:\.\d+)?)s""")
+
+
+def _retry_delay(msg: str, default: float) -> float:
+    """Honour the server's own RetryInfo when it gives us one."""
+    m = _RETRY_RE.search(msg)
+    return float(m.group(1)) + 2 if m else default
+
+
+def _generate(client, cfg, model: str, prompt: str, attempts: int = 4):
+    """One model, with backoff. Raises _ModelUnavailable when this model is a dead end."""
+    for attempt in range(attempts):
+        try:
+            return client.models.generate_content(model=model, contents=prompt, config=cfg)
+        except Exception as e:
+            msg = str(e)
+            if "NOT_FOUND" in msg or "404" in msg:
+                raise _ModelUnavailable(f"{model}: not available on this key") from e
+            if "limit: 0" in msg:
+                raise _ModelUnavailable(f"{model}: no free-tier quota (limit: 0)") from e
+            if not any(t in msg for t in _RETRYABLE):
+                raise  # a real error -- schema rejection, auth, bad request. Do not paper over it.
+            if attempt == attempts - 1:
+                raise _ModelUnavailable(f"{model}: still failing after {attempts} attempts") from e
+            wait = _retry_delay(msg, default=5 * (2 ** attempt)) + random.uniform(0, 2)
+            why = "overloaded" if ("503" in msg or "UNAVAILABLE" in msg) else "rate-limited"
+            print(f"  [retry] {model} {why}; sleeping {wait:.0f}s ({attempt + 1}/{attempts})")
+            time.sleep(wait)
+
+
+class _ModelUnavailable(RuntimeError):
+    """This model can't serve us right now. Not fatal -- try the next one."""
 
 
 def _call_gemini(sec: Section, ad_hint: str, model: str | None) -> tuple[ExtractedApplicability, str]:
@@ -162,59 +214,46 @@ def _call_gemini(sec: Section, ad_hint: str, model: str | None) -> tuple[Extract
         raise SystemExit("Set GEMINI_API_KEY (free key: https://aistudio.google.com/apikey).")
 
     client = genai.Client(api_key=key)
-    model = model or _resolve_gemini_model(client)
-
     cfg = types.GenerateContentConfig(
         system_instruction=SYSTEM,
         temperature=0,
         response_mime_type="application/json",
         response_schema=ExtractedApplicability,  # SDK derives the schema
     )
+    prompt = _user_prompt(sec, ad_hint)
 
-    # Free-tier quota is per-minute AND per-day, and a 429 here is a normal
-    # operating condition, not an exception. Honour the server's RetryInfo.
-    for attempt in range(5):
+    # A pinned model gets no fallback -- if you asked for it by name, you want it or an error.
+    candidates = [model] if model else _gemini_candidates(client)
+
+    failures: list[str] = []
+    for name in candidates:
         try:
-            resp = client.models.generate_content(
-                model=model, contents=_user_prompt(sec, ad_hint), config=cfg
-            )
-            break
-        except Exception as e:
-            msg = str(e)
-            if "NOT_FOUND" in msg or "404" in msg:
+            resp = _generate(client, cfg, name, prompt)
+        except _ModelUnavailable as e:
+            failures.append(str(e))
+            if model:
                 raise SystemExit(
-                    f"\n{model} is not available on this key "
-                    f"(Google retires model strings on its own schedule).\n"
-                    f"Run `python -m adx.cli models` to see what this key can actually call,\n"
-                    f"then either drop --model (auto-select) or pass a live one.\n"
+                    f"\n{e}\nRun `python -m adx.cli models` to see what this key can call, "
+                    f"or drop --model to let the pipeline pick.\n"
                 ) from e
-            if "RESOURCE_EXHAUSTED" not in msg and "429" not in msg:
-                raise
-            if "limit: 0" in msg:
-                raise SystemExit(
-                    f"\n{model} has NO free-tier quota (the API reports limit: 0).\n"
-                    f"Either use a free-tier model:\n"
-                    f"    make extract MODEL=gemini-2.5-flash\n"
-                    f"or enable billing on the Google Cloud project behind this key.\n"
-                ) from e
-            wait = _retry_delay(msg, default=20 * (attempt + 1))
-            print(f"  [429] rate-limited on {model}; sleeping {wait:.0f}s (attempt {attempt + 1}/5)")
-            time.sleep(wait)
-    else:
-        raise SystemExit(f"{model}: rate-limited five times. Slow down (--runs 1) or switch model.")
+            print(f"  [fallback] {e} -- trying the next model")
+            continue
 
-    parsed = getattr(resp, "parsed", None)
-    if isinstance(parsed, ExtractedApplicability):
-        return parsed, model
-    return ExtractedApplicability.model_validate(json.loads(resp.text)), model
+        parsed = getattr(resp, "parsed", None)
+        out = (
+            parsed
+            if isinstance(parsed, ExtractedApplicability)
+            else ExtractedApplicability.model_validate(json.loads(resp.text))
+        )
+        return out, name
 
-
-_RETRY_RE = re.compile(r"[\'\"]retryDelay[\'\"]:\s*[\'\"](\d+(?:\.\d+)?)s")
-
-
-def _retry_delay(msg: str, default: float) -> float:
-    m = _RETRY_RE.search(msg)
-    return float(m.group(1)) + 2 if m else default
+    raise SystemExit(
+        "\nEvery candidate Gemini model failed:\n  - " + "\n  - ".join(failures) + "\n"
+        "This is a capacity/quota problem, not a code problem. Options:\n"
+        "  make extract RUNS=1            (fewer calls)\n"
+        "  make extract PROVIDER=openai   (different provider)\n"
+        "  wait and retry\n"
+    )
 
 
 def _call_openai(sec: Section, ad_hint: str, model: str) -> tuple[ExtractedApplicability, str]:
