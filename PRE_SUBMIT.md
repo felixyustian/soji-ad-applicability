@@ -36,18 +36,22 @@ fixture. If a regex broke on pdfplumber's line-breaking, fix `adx/sectionize.py`
 ## 2. Verify the LLM actually produces the rules
 
 ```bash
-export ANTHROPIC_API_KEY=...      # or OPENAI_API_KEY / GEMINI_API_KEY
-make extract PROVIDER=anthropic
+export GEMINI_API_KEY=...      # free: https://aistudio.google.com/apikey
+make extract                   # default gemini; runs 3 samples and flags disagreement
 git diff rules/
 make test
 ```
+
+`make extract` prints `stable` or `UNSTABLE` per AD. If it says UNSTABLE, the three
+samples disagreed on the applicability structure — write that into `report.md`.
 
 - If the diff is empty (modulo the `extractor` field): say so in `report.md`.
 - **If the LLM diverges from the reference: do not hide it.** Write what it got wrong and
   why into `report.md`. A candidate who says "the model dropped the `at_or_later` revision
   operator on first run, here's how I caught it" is a stronger hire than one who says
   nothing went wrong. The grounding check and the tests exist precisely to catch this.
-- Run it 3× at temperature 0 and note whether it's stable. That's your confidence signal.
+- Try `make extract PROVIDER=openai` too, if you have a key. Two providers agreeing on the
+  same clause is a far stronger signal than one provider agreeing with itself.
 
 ## 3. Final pass
 

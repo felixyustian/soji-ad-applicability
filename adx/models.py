@@ -120,25 +120,43 @@ class ApplicabilityGroup(BaseModel):
     source_span: str = ""
 
 
-class ADApplicability(BaseModel):
-    """The extracted, machine-readable applicability of one AD."""
+class ExtractedApplicability(BaseModel):
+    """
+    The part the LLM is allowed to fill in. Deliberately does NOT contain the
+    provenance fields.
 
-    ad_id: str = Field(description="Canonical id, e.g. 'FAA-2025-23-53'")
+    This split is not cosmetic. OpenAI's strict structured-output mode marks every
+    property in the schema as required -- so if source_sha256 were in the schema the
+    model would be obliged to emit one, and it would cheerfully invent a 64-character
+    hex string. A fabricated hash on a regulatory record is a worse failure than no
+    hash at all. The LLM extracts meaning; the pipeline attests to origin. Different
+    jobs, different objects.
+    """
+
     authority: Literal["FAA", "EASA", "OTHER"]
     document_number: str = Field(description="As printed, e.g. '2025-0254R1'")
     revision: Optional[str] = None
     supersedes: List[str] = Field(default_factory=list)
     manufacturer: Optional[str] = None
     ata_chapter: Optional[str] = None
-
     groups: List[ApplicabilityGroup]
+    unresolved_notes: List[str] = Field(default_factory=list)
 
-    # Provenance -- non-negotiable in a regulatory pipeline.
+
+class ADApplicability(ExtractedApplicability):
+    """The extraction, plus provenance the pipeline attaches. This is what gets stored."""
+
+    ad_id: str = Field(description="Canonical id, e.g. 'FAA-2025-23-53'")
+
+    # Provenance -- non-negotiable in a regulatory pipeline, and never model-authored.
     source_url: Optional[str] = None
     source_sha256: Optional[str] = None
     applicability_section_text: str = ""
     extractor: str = ""
-    unresolved_notes: List[str] = Field(default_factory=list)
+
+    @classmethod
+    def from_extraction(cls, e: ExtractedApplicability, **provenance) -> "ADApplicability":
+        return cls(**e.model_dump(), **provenance)
 
 
 # --------------------------------------------------------------------------

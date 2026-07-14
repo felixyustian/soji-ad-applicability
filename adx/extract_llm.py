@@ -19,7 +19,7 @@ aircraft is wrongly cleared of a mandatory structural inspection.
 
 So the split is: deterministic where the document structure is deterministic
 (which section, which clause), LLM where the language is free-form (what the
-clause *means*). The LLM sees ~500 characters, not 6 pages.
+clause *means*). The LLM sees ~400 characters, not 6 pages.
 
 WHY NOT A VLM. Both PDFs have a complete, correctly-ordered text layer -- I
 checked before choosing (see pdf_text.py). A VLM here buys nothing and costs
@@ -30,12 +30,22 @@ order collapses, or when the PDF is a scan. pdf_text.py detects both and refuses
 rather than guessing. I did not build the VLM branch: it isn't needed for these
 documents and building it inside the time box would be architecture theatre.
 
-WHAT STOPS THE LLM LYING. Two things, both deterministic and both after the call:
-  1. Schema-forced output (tool-use / JSON-schema), so it cannot return prose.
-  2. Grounding check: every model designation, mod number and SB number in the
-     output must appear verbatim in the source span. A hallucinated "A319-112"
-     fails the substring test and raises. This is cheap and it catches the one
-     failure mode that actually matters here.
+WHAT STOPS THE LLM LYING. Three things, all deterministic, all outside the model:
+
+  1. SCHEMA BINDING. Each SDK is handed the Pydantic class itself, not a
+     hand-written JSON schema -- Gemini and OpenAI both derive (and, for OpenAI,
+     strict-ify) it natively. Hand-rolling the schema is how you end up with
+     $defs/$ref that one provider silently rejects and another quietly ignores.
+
+  2. SCHEMA SCOPE. The model is bound to ExtractedApplicability, which contains no
+     provenance fields. OpenAI's strict mode marks *every* property required, so a
+     source_sha256 in the schema would oblige the model to invent a hash. The LLM
+     extracts meaning; the pipeline attests to origin.
+
+  3. GROUNDING. Every model designation, mod number, SB number and source_span the
+     model emits must appear verbatim in the clause it was given, or extract()
+     raises. Cheap, and it kills the one failure mode that actually matters here:
+     inventing an aircraft variant.
 """
 
 from __future__ import annotations
@@ -43,9 +53,8 @@ from __future__ import annotations
 import json
 import os
 import re
-from typing import Any
 
-from .models import ADApplicability
+from .models import ADApplicability, ExtractedApplicability
 from .sectionize import Section
 
 SYSTEM = """You are extracting the APPLICABILITY of an aviation Airworthiness Directive into a strict schema.
@@ -81,25 +90,73 @@ def _user_prompt(sec: Section, ad_hint: str) -> str:
         f"AD reference: {ad_hint}\n\n"
         f"Document header:\n{sec.header}\n\n"
         f"OPERATIVE APPLICABILITY CLAUSE (this is the only text you may use):\n"
-        f"\"\"\"\n{sec.text}\n\"\"\"\n"
+        f'"""\n{sec.text}\n"""\n'
     )
 
 
-def _schema() -> dict[str, Any]:
-    s = ADApplicability.model_json_schema()
-    # These are filled in by the pipeline, not the model.
-    for k in ("source_url", "source_sha256", "applicability_section_text", "extractor"):
-        s.get("properties", {}).pop(k, None)
-    return s
-
-
 # ---------------------------------------------------------------- providers
+#
+# Each returns an ExtractedApplicability. No hand-written JSON schema anywhere:
+# the SDKs derive it from the Pydantic class, which is the only way to get one
+# schema all three providers actually agree on.
 
 
-def _call_anthropic(sec: Section, ad_hint: str, model: str) -> dict:
+def _call_gemini(sec: Section, ad_hint: str, model: str) -> ExtractedApplicability:
+    from google import genai
+    from google.genai import types
+
+    key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
+    if not key:
+        raise SystemExit("Set GEMINI_API_KEY (free key: https://aistudio.google.com/apikey).")
+
+    client = genai.Client(api_key=key)
+    resp = client.models.generate_content(
+        model=model,
+        contents=_user_prompt(sec, ad_hint),
+        config=types.GenerateContentConfig(
+            system_instruction=SYSTEM,
+            temperature=0,
+            response_mime_type="application/json",
+            response_schema=ExtractedApplicability,  # SDK derives the schema
+        ),
+    )
+    parsed = getattr(resp, "parsed", None)
+    if isinstance(parsed, ExtractedApplicability):
+        return parsed
+    return ExtractedApplicability.model_validate(json.loads(resp.text))
+
+
+def _call_openai(sec: Section, ad_hint: str, model: str) -> ExtractedApplicability:
+    from openai import OpenAI
+
+    key = os.environ.get("OPENAI_API_KEY")
+    if not key:
+        raise SystemExit("Set OPENAI_API_KEY.")
+
+    client = OpenAI(api_key=key)
+    resp = client.beta.chat.completions.parse(
+        model=model,
+        temperature=0,
+        messages=[
+            {"role": "system", "content": SYSTEM},
+            {"role": "user", "content": _user_prompt(sec, ad_hint)},
+        ],
+        response_format=ExtractedApplicability,  # SDK strict-ifies the schema
+    )
+    msg = resp.choices[0].message
+    if msg.refusal:
+        raise RuntimeError(f"OpenAI refused: {msg.refusal}")
+    return msg.parsed
+
+
+def _call_anthropic(sec: Section, ad_hint: str, model: str) -> ExtractedApplicability:
     import anthropic
 
-    client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
+    key = os.environ.get("ANTHROPIC_API_KEY")
+    if not key:
+        raise SystemExit("Set ANTHROPIC_API_KEY.")
+
+    client = anthropic.Anthropic(api_key=key)
     resp = client.messages.create(
         model=model,
         max_tokens=4000,
@@ -109,7 +166,7 @@ def _call_anthropic(sec: Section, ad_hint: str, model: str) -> dict:
             {
                 "name": "emit_applicability",
                 "description": "Emit the structured applicability of this AD.",
-                "input_schema": _schema(),
+                "input_schema": ExtractedApplicability.model_json_schema(),
             }
         ],
         tool_choice={"type": "tool", "name": "emit_applicability"},
@@ -117,52 +174,17 @@ def _call_anthropic(sec: Section, ad_hint: str, model: str) -> dict:
     )
     for block in resp.content:
         if block.type == "tool_use":
-            return block.input
+            return ExtractedApplicability.model_validate(block.input)
     raise RuntimeError("Anthropic returned no tool_use block.")
 
 
-def _call_openai(sec: Section, ad_hint: str, model: str) -> dict:
-    from openai import OpenAI
-
-    client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
-    resp = client.chat.completions.create(
-        model=model,
-        temperature=0,
-        response_format={
-            "type": "json_schema",
-            "json_schema": {"name": "applicability", "schema": _schema(), "strict": False},
-        },
-        messages=[
-            {"role": "system", "content": SYSTEM},
-            {"role": "user", "content": _user_prompt(sec, ad_hint)},
-        ],
-    )
-    return json.loads(resp.choices[0].message.content)
-
-
-def _call_gemini(sec: Section, ad_hint: str, model: str) -> dict:
-    from google import genai
-    from google.genai import types
-
-    client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
-    resp = client.models.generate_content(
-        model=model,
-        contents=_user_prompt(sec, ad_hint),
-        config=types.GenerateContentConfig(
-            system_instruction=SYSTEM,
-            temperature=0,
-            response_mime_type="application/json",
-            response_schema=_schema(),
-        ),
-    )
-    return json.loads(resp.text)
-
-
-PROVIDERS = {
-    "anthropic": (_call_anthropic, "claude-sonnet-4-6"),
-    "openai": (_call_openai, "gpt-4.1"),
-    "gemini": (_call_gemini, "gemini-2.5-pro"),
+PROVIDERS: dict[str, tuple] = {
+    "gemini": (_call_gemini, "gemini-2.5-pro", "GEMINI_API_KEY"),
+    "openai": (_call_openai, "gpt-4.1", "OPENAI_API_KEY"),
+    "anthropic": (_call_anthropic, "claude-sonnet-4-6", "ANTHROPIC_API_KEY"),
 }
+
+DEFAULT_PROVIDER = os.environ.get("LLM_PROVIDER", "gemini")
 
 
 # ---------------------------------------------------------------- grounding
@@ -175,11 +197,11 @@ def _norm(s: str) -> str:
     return TOKEN_RE.sub("", s).upper()
 
 
-def ground(rules: ADApplicability, sec: Section) -> None:
+def ground(rules: ADApplicability | ExtractedApplicability, sec: Section) -> None:
     """
     Deterministic anti-hallucination gate. Every identifier the model emitted must
-    literally occur in the clause it was given. Raises on the first violation --
-    a wrong applicability list is not something to warn about and continue past.
+    literally occur in the clause it was given. Raises on the first violation -- a
+    wrong applicability list is not something to warn about and continue past.
     """
     haystack = _norm(sec.text)
     bad: list[str] = []
@@ -198,11 +220,26 @@ def ground(rules: ADApplicability, sec: Section) -> None:
         raise ValueError("Grounding check failed:\n  - " + "\n  - ".join(bad))
 
 
-def extract(sec: Section, ad_hint: str, provider: str = "anthropic", model: str | None = None) -> ADApplicability:
-    fn, default_model = PROVIDERS[provider]
-    raw = fn(sec, ad_hint, model or default_model)
-    rules = ADApplicability.model_validate(raw)
-    rules.applicability_section_text = sec.text
-    rules.extractor = f"{provider}:{model or default_model}"
+def extract(
+    sec: Section,
+    ad_hint: str,
+    provider: str = DEFAULT_PROVIDER,
+    model: str | None = None,
+    source_url: str | None = None,
+    source_sha256: str | None = None,
+) -> ADApplicability:
+    fn, default_model, _env = PROVIDERS[provider]
+    used = model or default_model
+
+    extracted = fn(sec, ad_hint, used)
+
+    rules = ADApplicability.from_extraction(
+        extracted,
+        ad_id=ad_hint,
+        source_url=source_url,
+        source_sha256=source_sha256,
+        applicability_section_text=sec.text,
+        extractor=f"{provider}:{used}",
+    )
     ground(rules, sec)
     return rules

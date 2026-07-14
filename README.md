@@ -24,8 +24,10 @@ make fetch
 make sections
 
 # 3. LLM structuring step -> rules/*.json
-export ANTHROPIC_API_KEY=...        # or OPENAI_API_KEY / GEMINI_API_KEY
-make extract PROVIDER=anthropic     # anthropic | openai | gemini
+export GEMINI_API_KEY=...           # free key: https://aistudio.google.com/apikey
+make extract                        # default provider: gemini
+# make extract PROVIDER=openai      # or: openai | anthropic
+# make extract RUNS=5               # stability check: N samples, diff-flagged
 
 # 4. Evaluate the assignment's test matrix -> out/results.md
 make evaluate
@@ -50,7 +52,9 @@ pdf_text.py     PDF -> text via pdfplumber; measures the text layer and REFUSES
    |            image-only documents instead of feeding an LLM 12 chars of noise
 sectionize.py   regex the document down to the *operative applicability clause*
    |            (FAA para (c); EASA "Applicability:") — 6 pages -> ~400 chars
-extract_llm.py  schema-forced LLM call on that clause only
+extract_llm.py  schema-bound LLM call on that clause only (gemini|openai|anthropic;
+   |              the Pydantic class is handed to the SDK, not a hand-rolled schema)
+   |            + N-run stability check, disagreement -> unresolved_notes
    |            + deterministic grounding check: every model / mod / SB / span
    |              emitted must appear verbatim in the source, or it raises
 models.py       Pydantic: applicability is a LIST OF GROUPS, not a flat model list

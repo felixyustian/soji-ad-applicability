@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 
 from .models import ADApplicability, Aircraft, Verdict
@@ -99,17 +100,73 @@ def cmd_sections(_args):
         print(f"--- operative applicability clause ({len(sec.text)} chars) ---\n{sec.text}")
 
 
+def _provenance() -> dict:
+    p = PDF_DIR / "provenance.json"
+    if not p.exists():
+        return {}
+    return {m["canonical_id"]: m for m in json.loads(p.read_text())}
+
+
 def cmd_extract(args):
     from . import extract_llm
 
     RULES_DIR.mkdir(parents=True, exist_ok=True)
+    prov = _provenance()
+
     for ref, canonical, path, sec, warn in _sections():
         if warn:
             raise SystemExit(f"{canonical}: sectioniser sanity check failed: {warn}")
-        rules = extract_llm.extract(sec, ad_hint=canonical, provider=args.provider, model=args.model)
-        rules.ad_id = canonical
+
+        meta = prov.get(canonical, {})
+
+        # Multi-sample stability check. Extraction runs at temperature 0, but
+        # temperature 0 is not a determinism guarantee -- it is a sampling policy,
+        # and providers reserve the right to be non-deterministic. On a 400-char
+        # prompt N=3 costs almost nothing, and disagreement between samples is the
+        # only honest confidence signal available for a one-shot extraction. If the
+        # runs disagree, that is a REVIEW flag, not something to average away.
+        samples = []
+        for i in range(args.runs):
+            r = extract_llm.extract(
+                sec,
+                ad_hint=canonical,
+                provider=args.provider,
+                model=args.model,
+                source_url=meta.get("landing_url"),
+                source_sha256=meta.get("sha256"),
+            )
+            samples.append(r)
+
+        fingerprints = {_fingerprint(r) for r in samples}
+        rules = samples[0]
+        if len(fingerprints) > 1:
+            rules.unresolved_notes.append(
+                f"UNSTABLE EXTRACTION: {args.runs} runs at temperature 0 produced "
+                f"{len(fingerprints)} different applicability structures. Human review required."
+            )
+            print(f"  [!] {canonical}: UNSTABLE across {args.runs} runs -- see unresolved_notes.")
+
         (RULES_DIR / f"{canonical}.json").write_text(rules.model_dump_json(indent=2))
-        print(f"  {canonical}: {len(rules.groups)} group(s), grounding OK -> rules/{canonical}.json")
+        stability = "stable" if len(fingerprints) == 1 else "UNSTABLE"
+        print(
+            f"  {canonical}: {len(rules.groups)} group(s), grounding OK, "
+            f"{stability} over {args.runs} run(s) -> rules/{canonical}.json"
+        )
+
+
+def _fingerprint(r) -> str:
+    """Semantic identity of an extraction: models + exclusions per group. Ignores prose."""
+    parts = []
+    for g in sorted(r.groups, key=lambda g: sorted(g.aircraft_models)):
+        excl = sorted(
+            f"{e.kind.value}:{e.identifier}:{e.revision}:{e.revision_operator.value}:{e.embodiment.value}"
+            for e in g.excluded_if
+        )
+        req = sorted(f"{e.kind.value}:{e.identifier}" for e in g.required_modifications)
+        parts.append(
+            f"{sorted(g.aircraft_models)}|{g.msn_constraint.mode}|{excl}|{req}"
+        )
+    return "||".join(parts)
 
 
 def cmd_evaluate(_args):
@@ -172,8 +229,15 @@ def main():
     sub.add_parser("sections").set_defaults(fn=cmd_sections)
 
     e = sub.add_parser("extract")
-    e.add_argument("--provider", default="anthropic", choices=["anthropic", "openai", "gemini"])
-    e.add_argument("--model", default=None)
+    e.add_argument(
+        "--provider",
+        default=os.environ.get("LLM_PROVIDER", "gemini"),
+        choices=["gemini", "openai", "anthropic"],
+    )
+    e.add_argument("--model", default=None, help="Override the provider's default model.")
+    e.add_argument(
+        "--runs", type=int, default=3, help="Samples for the stability check (default 3)."
+    )
     e.set_defaults(fn=cmd_extract)
 
     sub.add_parser("evaluate").set_defaults(fn=cmd_evaluate)

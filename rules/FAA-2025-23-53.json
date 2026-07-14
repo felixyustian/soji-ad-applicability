@@ -1,5 +1,4 @@
 {
-  "ad_id": "FAA-2025-23-53",
   "authority": "FAA",
   "document_number": "2025-23-53",
   "revision": null,
@@ -66,13 +65,14 @@
       "source_span": "(3) Model DC-10-10, DC-10-10F, DC-10-15, DC-10-30, DC-10-30F (KC-10A and KDC-10), DC-10-40, and DC-10-40F airplanes."
     }
   ],
-  "source_url": "https://ad.easa.europa.eu/ad/US-2025-23-53",
-  "source_sha256": null,
-  "applicability_section_text": "This emergency AD applies to all The Boeing Company airplanes, certificated in any category, as\nidentified in paragraphs (c)(1) through (3) of this emergency AD.\n(1) Model MD-11 and MD-11F airplanes.\n(2) Model MD-10-10F and MD-10-30F airplanes.\n(3) Model DC-10-10, DC-10-10F, DC-10-15, DC-10-30, DC-10-30F (KC-10A and KDC-10), DC-10-40,\nand DC-10-40F airplanes.",
-  "extractor": "reference (hand-verified against the operative clause)",
   "unresolved_notes": [
     "The AD's SUMMARY states the SUPERSEDED AD 2025-23-51 applied to MD-11/MD-11F only. That is not this AD's applicability; paragraph (c) is operative and adds the MD-10 and DC-10 lines. Extraction is scoped to paragraph (c) for exactly this reason.",
     "No MSN constraints and no modification-based exclusions: applicability is by model designation alone. Grounding is unconditional (further flight prohibited), so there is no fleet-hours/cycles gate either.",
     "(c)(3) lists 'DC-10-30F (KC-10A and KDC-10)'. The parenthetical names military derivatives of the DC-10-30F, not separate civil designations; recorded under DC-10-30F."
-  ]
+  ],
+  "ad_id": "FAA-2025-23-53",
+  "source_url": "https://ad.easa.europa.eu/ad/US-2025-23-53",
+  "source_sha256": null,
+  "applicability_section_text": "This emergency AD applies to all The Boeing Company airplanes, certificated in any category, as\nidentified in paragraphs (c)(1) through (3) of this emergency AD.\n(1) Model MD-11 and MD-11F airplanes.\n(2) Model MD-10-10F and MD-10-30F airplanes.\n(3) Model DC-10-10, DC-10-10F, DC-10-15, DC-10-30, DC-10-30F (KC-10A and KDC-10), DC-10-40,\nand DC-10-40F airplanes.",
+  "extractor": "reference (hand-verified against the operative clause)"
 }
