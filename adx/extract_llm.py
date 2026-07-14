@@ -53,6 +53,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 
 from .models import ADApplicability, ExtractedApplicability
 from .sectionize import Section
@@ -110,20 +111,50 @@ def _call_gemini(sec: Section, ad_hint: str, model: str) -> ExtractedApplicabili
         raise SystemExit("Set GEMINI_API_KEY (free key: https://aistudio.google.com/apikey).")
 
     client = genai.Client(api_key=key)
-    resp = client.models.generate_content(
-        model=model,
-        contents=_user_prompt(sec, ad_hint),
-        config=types.GenerateContentConfig(
-            system_instruction=SYSTEM,
-            temperature=0,
-            response_mime_type="application/json",
-            response_schema=ExtractedApplicability,  # SDK derives the schema
-        ),
+    cfg = types.GenerateContentConfig(
+        system_instruction=SYSTEM,
+        temperature=0,
+        response_mime_type="application/json",
+        response_schema=ExtractedApplicability,  # SDK derives the schema
     )
+
+    # Free-tier quota is per-minute AND per-day, and a 429 here is a normal
+    # operating condition, not an exception. Honour the server's RetryInfo.
+    for attempt in range(5):
+        try:
+            resp = client.models.generate_content(
+                model=model, contents=_user_prompt(sec, ad_hint), config=cfg
+            )
+            break
+        except Exception as e:
+            msg = str(e)
+            if "RESOURCE_EXHAUSTED" not in msg and "429" not in msg:
+                raise
+            if "limit: 0" in msg:
+                raise SystemExit(
+                    f"\n{model} has NO free-tier quota (the API reports limit: 0).\n"
+                    f"Either use a free-tier model:\n"
+                    f"    make extract MODEL=gemini-2.5-flash\n"
+                    f"or enable billing on the Google Cloud project behind this key.\n"
+                ) from e
+            wait = _retry_delay(msg, default=20 * (attempt + 1))
+            print(f"  [429] rate-limited on {model}; sleeping {wait:.0f}s (attempt {attempt + 1}/5)")
+            time.sleep(wait)
+    else:
+        raise SystemExit(f"{model}: rate-limited five times. Slow down (--runs 1) or switch model.")
+
     parsed = getattr(resp, "parsed", None)
     if isinstance(parsed, ExtractedApplicability):
         return parsed
     return ExtractedApplicability.model_validate(json.loads(resp.text))
+
+
+_RETRY_RE = re.compile(r"[\'\"]retryDelay[\'\"]:\s*[\'\"](\d+(?:\.\d+)?)s")
+
+
+def _retry_delay(msg: str, default: float) -> float:
+    m = _RETRY_RE.search(msg)
+    return float(m.group(1)) + 2 if m else default
 
 
 def _call_openai(sec: Section, ad_hint: str, model: str) -> ExtractedApplicability:
@@ -178,8 +209,13 @@ def _call_anthropic(sec: Section, ad_hint: str, model: str) -> ExtractedApplicab
     raise RuntimeError("Anthropic returned no tool_use block.")
 
 
+# gemini-2.5-flash, not -pro: Pro has NO free tier (the API reports "limit: 0" on a
+# free key), and this task does not need Pro. The model is being handed ~400 characters
+# of already-isolated clause and a rigid schema -- the hard part was removed upstream by
+# the sectioniser. If the extraction is only correct on a frontier model, the pipeline is
+# badly designed. Override with --model if you want to compare.
 PROVIDERS: dict[str, tuple] = {
-    "gemini": (_call_gemini, "gemini-2.5-pro", "GEMINI_API_KEY"),
+    "gemini": (_call_gemini, "gemini-2.5-flash", "GEMINI_API_KEY"),
     "openai": (_call_openai, "gpt-4.1", "OPENAI_API_KEY"),
     "anthropic": (_call_anthropic, "claude-sonnet-4-6", "ANTHROPIC_API_KEY"),
 }

@@ -10,7 +10,7 @@ sections:         ## print exactly what the LLM will see (no API key needed)
 	python -m adx.cli sections
 
 extract:          ## LLM structuring step -> rules/*.json  (needs an API key)
-	python -m adx.cli extract --provider $(or $(PROVIDER),gemini) --runs $(or $(RUNS),3)
+	python -m adx.cli extract --provider $(or $(PROVIDER),gemini) --runs $(or $(RUNS),3) $(if $(MODEL),--model $(MODEL),)
 
 reference:        ## rebuild the committed reference rules (no API key needed)
 	python -m scripts.build_reference_rules

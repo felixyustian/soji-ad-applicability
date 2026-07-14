@@ -5,5 +5,7 @@ pytest>=8.0
 
 # LLM provider -- install the one you'll use (default: gemini).
 google-genai>=1.0      # --provider gemini     GEMINI_API_KEY   (free key at aistudio.google.com/apikey)
+                       #   default model: gemini-2.5-flash. NOTE: gemini-2.5-pro has no
+                       #   free tier (the API returns 'limit: 0'); it needs a billed project.
 openai>=1.50           # --provider openai     OPENAI_API_KEY
 # anthropic>=0.40      # --provider anthropic  ANTHROPIC_API_KEY

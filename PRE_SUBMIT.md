@@ -37,10 +37,16 @@ fixture. If a regex broke on pdfplumber's line-breaking, fix `adx/sectionize.py`
 
 ```bash
 export GEMINI_API_KEY=...      # free: https://aistudio.google.com/apikey
-make extract                   # default gemini; runs 3 samples and flags disagreement
+make extract                   # gemini-2.5-flash, 3 samples, disagreement flagged
 git diff rules/
 make test
 ```
+
+`gemini-2.5-pro` has **no free tier** (`limit: 0`) — it needs a billed project. Flash is
+the default and is the right tool here anyway. To compare:
+`make extract MODEL=gemini-2.5-pro` (billed) or `make extract PROVIDER=openai`.
+If you hit a 429, the client honours the server's RetryInfo and backs off; drop to
+`--runs 1` if the daily cap bites.
 
 `make extract` prints `stable` or `UNSTABLE` per AD. If it says UNSTABLE, the three
 samples disagreed on the applicability structure — write that into `report.md`.

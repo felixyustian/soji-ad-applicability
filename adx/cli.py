@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import time
 from pathlib import Path
 
 from .models import ADApplicability, Aircraft, Verdict
@@ -127,6 +128,8 @@ def cmd_extract(args):
         # runs disagree, that is a REVIEW flag, not something to average away.
         samples = []
         for i in range(args.runs):
+            if i:
+                time.sleep(args.sleep)  # free-tier RPM limits are real
             r = extract_llm.extract(
                 sec,
                 ad_hint=canonical,
@@ -237,6 +240,9 @@ def main():
     e.add_argument("--model", default=None, help="Override the provider's default model.")
     e.add_argument(
         "--runs", type=int, default=3, help="Samples for the stability check (default 3)."
+    )
+    e.add_argument(
+        "--sleep", type=float, default=4.0, help="Seconds between samples (free-tier RPM)."
     )
     e.set_defaults(fn=cmd_extract)
 
