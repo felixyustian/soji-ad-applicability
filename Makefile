@@ -1,4 +1,4 @@
-.PHONY: install fetch sections extract evaluate test all
+.PHONY: install fetch sections extract models reference evaluate test all
 
 install:
 	pip install -r requirements.txt
@@ -11,6 +11,9 @@ sections:         ## print exactly what the LLM will see (no API key needed)
 
 extract:          ## LLM structuring step -> rules/*.json  (needs an API key)
 	python -m adx.cli extract --provider $(or $(PROVIDER),gemini) --runs $(or $(RUNS),3) $(if $(MODEL),--model $(MODEL),)
+
+models:           ## list the models this API key can actually call today
+	python -m adx.cli models
 
 reference:        ## rebuild the committed reference rules (no API key needed)
 	python -m scripts.build_reference_rules

@@ -42,11 +42,11 @@ git diff rules/
 make test
 ```
 
-`gemini-2.5-pro` has **no free tier** (`limit: 0`) — it needs a billed project. Flash is
-the default and is the right tool here anyway. To compare:
-`make extract MODEL=gemini-2.5-pro` (billed) or `make extract PROVIDER=openai`.
-If you hit a 429, the client honours the server's RetryInfo and backs off; drop to
-`--runs 1` if the daily cap bites.
+Model strings rot fast (Google retired `gemini-2.0-flash`, moved Pro off the free tier,
+and `gemini-2.5-flash` now 404s for new keys). `make extract` no longer hardcodes one —
+it lists the live catalogue and picks the cheapest usable model, printing what it chose.
+Run `make models` to see the catalogue yourself. Pin one with `MODEL=...` if you want.
+On a 429 the client honours the server's RetryInfo; drop to `--runs 1` if the daily cap bites.
 
 `make extract` prints `stable` or `UNSTABLE` per AD. If it says UNSTABLE, the three
 samples disagreed on the applicability structure — write that into `report.md`.

@@ -172,6 +172,20 @@ def _fingerprint(r) -> str:
     return "||".join(parts)
 
 
+def cmd_models(_args):
+    """What can this key actually call today? Model strings rot; ask, don't assume."""
+    from google import genai
+
+    key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
+    if not key:
+        raise SystemExit("Set GEMINI_API_KEY.")
+    client = genai.Client(api_key=key)
+    for m in client.models.list():
+        actions = getattr(m, "supported_actions", None) or []
+        if "generateContent" in actions:
+            print(f"  {m.name.split('/')[-1]}")
+
+
 def cmd_evaluate(_args):
     rules = load_rules()
     ad_ids = [a for a in ("FAA-2025-23-53", "EASA-2025-0254") if a in rules]
@@ -246,6 +260,7 @@ def main():
     )
     e.set_defaults(fn=cmd_extract)
 
+    sub.add_parser("models").set_defaults(fn=cmd_models)
     sub.add_parser("evaluate").set_defaults(fn=cmd_evaluate)
 
     args = p.parse_args()

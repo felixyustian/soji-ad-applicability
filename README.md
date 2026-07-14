@@ -25,9 +25,10 @@ make sections
 
 # 3. LLM structuring step -> rules/*.json
 export GEMINI_API_KEY=...           # free key: https://aistudio.google.com/apikey
-make extract                        # gemini-2.5-flash (Pro has no free tier: "limit: 0")
+make models                         # what this key can actually call today
+make extract                        # auto-selects the cheapest live model; prints it
 # make extract PROVIDER=openai      # or: openai | anthropic
-# make extract MODEL=gemini-2.5-pro # override the model
+# make extract MODEL=gemini-3.5-flash  # pin a model explicitly
 # make extract RUNS=5               # stability check: N samples, diff-flagged
 
 # 4. Evaluate the assignment's test matrix -> out/results.md

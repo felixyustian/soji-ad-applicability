@@ -102,7 +102,58 @@ def _user_prompt(sec: Section, ad_hint: str) -> str:
 # schema all three providers actually agree on.
 
 
-def _call_gemini(sec: Section, ad_hint: str, model: str) -> ExtractedApplicability:
+# Model strings rot. Google retired gemini-2.0-flash in Mar 2026, moved Pro off the free
+# tier in Apr 2026, and gemini-2.5-flash now 404s for new keys ("no longer available to
+# new users"). Hardcoding a model name means the pipeline breaks on someone else's release
+# schedule, which is a stupid way for a regulatory pipeline to fail. So: ask the API what
+# it actually serves, and pick the cheapest thing that can do the job.
+#
+# Preference order is deliberate -- small models first. The model gets ~400 characters of
+# already-isolated clause against a rigid schema; the reasoning was done upstream by the
+# sectioniser. If this only works on a frontier model, the pipeline is badly designed.
+GEMINI_PREFERENCE = [
+    "flash-lite",   # cheapest tier that can do constrained extraction
+    "flash",        # then flash
+    "pro",          # only if nothing else is available
+]
+
+
+def _resolve_gemini_model(client) -> str:
+    """Pick a live model from the API's own catalogue rather than a hardcoded guess."""
+    try:
+        names = [
+            m.name.split("/")[-1]
+            for m in client.models.list()
+            if "generateContent" in (getattr(m, "supported_actions", None) or [])
+        ]
+    except Exception as e:
+        raise SystemExit(f"Could not list Gemini models: {e}") from e
+
+    # Drop non-text and preview-only noise we don't want silently selected.
+    cand = [
+        n
+        for n in names
+        if n.startswith("gemini-")
+        and not any(x in n for x in ("embedding", "image", "tts", "live", "vision", "robotics", "computer-use"))
+    ]
+    if not cand:
+        raise SystemExit(f"No usable Gemini text models on this key. Saw: {sorted(names)[:20]}")
+
+    for tier in GEMINI_PREFERENCE:
+        hits = sorted(
+            (n for n in cand if tier in n),
+            key=lambda n: ("preview" in n, "-latest" in n, n),  # stable before preview
+            reverse=True,
+        )
+        if hits:
+            chosen = hits[0]
+            print(f"  [model] auto-selected {chosen} (override with --model)")
+            return chosen
+
+    return sorted(cand)[-1]
+
+
+def _call_gemini(sec: Section, ad_hint: str, model: str | None) -> tuple[ExtractedApplicability, str]:
     from google import genai
     from google.genai import types
 
@@ -111,6 +162,8 @@ def _call_gemini(sec: Section, ad_hint: str, model: str) -> ExtractedApplicabili
         raise SystemExit("Set GEMINI_API_KEY (free key: https://aistudio.google.com/apikey).")
 
     client = genai.Client(api_key=key)
+    model = model or _resolve_gemini_model(client)
+
     cfg = types.GenerateContentConfig(
         system_instruction=SYSTEM,
         temperature=0,
@@ -128,6 +181,13 @@ def _call_gemini(sec: Section, ad_hint: str, model: str) -> ExtractedApplicabili
             break
         except Exception as e:
             msg = str(e)
+            if "NOT_FOUND" in msg or "404" in msg:
+                raise SystemExit(
+                    f"\n{model} is not available on this key "
+                    f"(Google retires model strings on its own schedule).\n"
+                    f"Run `python -m adx.cli models` to see what this key can actually call,\n"
+                    f"then either drop --model (auto-select) or pass a live one.\n"
+                ) from e
             if "RESOURCE_EXHAUSTED" not in msg and "429" not in msg:
                 raise
             if "limit: 0" in msg:
@@ -145,8 +205,8 @@ def _call_gemini(sec: Section, ad_hint: str, model: str) -> ExtractedApplicabili
 
     parsed = getattr(resp, "parsed", None)
     if isinstance(parsed, ExtractedApplicability):
-        return parsed
-    return ExtractedApplicability.model_validate(json.loads(resp.text))
+        return parsed, model
+    return ExtractedApplicability.model_validate(json.loads(resp.text)), model
 
 
 _RETRY_RE = re.compile(r"[\'\"]retryDelay[\'\"]:\s*[\'\"](\d+(?:\.\d+)?)s")
@@ -157,7 +217,7 @@ def _retry_delay(msg: str, default: float) -> float:
     return float(m.group(1)) + 2 if m else default
 
 
-def _call_openai(sec: Section, ad_hint: str, model: str) -> ExtractedApplicability:
+def _call_openai(sec: Section, ad_hint: str, model: str) -> tuple[ExtractedApplicability, str]:
     from openai import OpenAI
 
     key = os.environ.get("OPENAI_API_KEY")
@@ -177,10 +237,10 @@ def _call_openai(sec: Section, ad_hint: str, model: str) -> ExtractedApplicabili
     msg = resp.choices[0].message
     if msg.refusal:
         raise RuntimeError(f"OpenAI refused: {msg.refusal}")
-    return msg.parsed
+    return msg.parsed, model
 
 
-def _call_anthropic(sec: Section, ad_hint: str, model: str) -> ExtractedApplicability:
+def _call_anthropic(sec: Section, ad_hint: str, model: str) -> tuple[ExtractedApplicability, str]:
     import anthropic
 
     key = os.environ.get("ANTHROPIC_API_KEY")
@@ -205,7 +265,7 @@ def _call_anthropic(sec: Section, ad_hint: str, model: str) -> ExtractedApplicab
     )
     for block in resp.content:
         if block.type == "tool_use":
-            return ExtractedApplicability.model_validate(block.input)
+            return ExtractedApplicability.model_validate(block.input), model
     raise RuntimeError("Anthropic returned no tool_use block.")
 
 
@@ -215,7 +275,7 @@ def _call_anthropic(sec: Section, ad_hint: str, model: str) -> ExtractedApplicab
 # the sectioniser. If the extraction is only correct on a frontier model, the pipeline is
 # badly designed. Override with --model if you want to compare.
 PROVIDERS: dict[str, tuple] = {
-    "gemini": (_call_gemini, "gemini-2.5-flash", "GEMINI_API_KEY"),
+    "gemini": (_call_gemini, None, "GEMINI_API_KEY"),
     "openai": (_call_openai, "gpt-4.1", "OPENAI_API_KEY"),
     "anthropic": (_call_anthropic, "claude-sonnet-4-6", "ANTHROPIC_API_KEY"),
 }
@@ -265,9 +325,11 @@ def extract(
     source_sha256: str | None = None,
 ) -> ADApplicability:
     fn, default_model, _env = PROVIDERS[provider]
-    used = model or default_model
+    requested = model or default_model  # may be None -> the provider resolves it live
 
-    extracted = fn(sec, ad_hint, used)
+    # The provider hands back the model it ACTUALLY called. Recording "auto" would be a
+    # provenance hole: a rules row you cannot reproduce is a rules row you cannot defend.
+    extracted, used = fn(sec, ad_hint, requested)
 
     rules = ADApplicability.from_extraction(
         extracted,
