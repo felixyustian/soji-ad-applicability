@@ -31,8 +31,14 @@ import requests
 BASE = "https://ad.easa.europa.eu"
 UA = {"User-Agent": "soji-ad-pipeline/0.1 (takehome)"}
 
-BLOB_RE = re.compile(r'href="(/blob/[^"]+?\.pdf/AD_[^"]+?)"', re.I)
-TITLE_RE = re.compile(r"<title>.*?</title>", re.I | re.S)
+# The AD library emits the attachment link as an ABSOLUTE url, not a relative one,
+# and the surrounding markup is not stable enough to anchor on href="...". So: match
+# the blob path itself, quote-agnostic and host-optional, and take everything the page
+# offers rather than assuming there is exactly one.
+BLOB_RE = re.compile(
+    r"""(?:https?://ad\.easa\.europa\.eu)?(/blob/[^\s"'<>)]+?\.pdf/AD_[^\s"'<>)]+)""",
+    re.I,
+)
 
 
 def resolve(ad_ref: str, session: Optional[requests.Session] = None) -> Tuple[str, str, str]:
@@ -49,11 +55,27 @@ def resolve(ad_ref: str, session: Optional[requests.Session] = None) -> Tuple[st
     # The final URL after redirects carries the true (possibly revised) AD number.
     resolved = r.url.rstrip("/").split("/ad/")[-1]
 
-    m = BLOB_RE.search(r.text)
-    if not m:
-        raise RuntimeError(f"No PDF blob link found on {r.url}")
-    pdf_url = BASE + m.group(1)
-    return resolved, r.url, pdf_url
+    paths = list(dict.fromkeys(BLOB_RE.findall(r.text)))
+    if not paths:
+        raise RuntimeError(
+            f"No PDF attachment link found on {r.url}.\n"
+            f"The AD library markup has probably changed. Grep the page for '/blob/' "
+            f"and update BLOB_RE in adx/fetch.py -- do NOT hand-construct the URL from a "
+            f"template, because the blob filename does not follow one "
+            f"(e.g. '2025-23-53.pdf' vs 'EASA_AD__2025_0254_R1.pdf')."
+        )
+
+    # An AD page can carry several attachments (the AD, plus corrections/appendices).
+    # Prefer the one whose AD_<number> suffix matches the resolved AD; else take the first.
+    key = re.sub(r"[^A-Za-z0-9]", "", resolved).upper()
+    chosen = next(
+        (p for p in paths if key in re.sub(r"[^A-Za-z0-9]", "", p.split("/AD_")[-1]).upper()),
+        paths[0],
+    )
+    if len(paths) > 1:
+        print(f"  [!] {resolved}: {len(paths)} attachments on the page; using {chosen.rsplit('/', 2)[-2]}")
+
+    return resolved, r.url, BASE + chosen
 
 
 def download(ad_ref: str, out_dir: Path) -> dict:
